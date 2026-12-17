@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 1: OPTION (RECOMPILE) -- build a fresh plan for every call, for that call's value.
 
 + Each region gets the plan that suits it.

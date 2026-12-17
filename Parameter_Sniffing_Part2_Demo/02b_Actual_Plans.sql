@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 SEE IT IN THE PLAN: the same two rounds as 02, with actual execution plans (Ctrl+M).
 Run one call at a time. In each plan look at the row counts: "actual of estimated".
 Then right-click SELECT > Properties > Parameter List:

@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIND IT IN PRODUCTION: Query Store keeps every plan a query has used.
 One query with two plans, and wildly different reads, is the fingerprint of parameter sniffing.
 Needs Query Store ON (02b turns it on). SQL Server 2016 and later.

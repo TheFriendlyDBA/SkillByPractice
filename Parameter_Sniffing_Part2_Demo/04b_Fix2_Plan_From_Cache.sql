@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 2 IN THE PLAN CACHE: OPTIMIZE FOR UNKNOWN
 No Parameter Compiled Value, and the estimate is the average region: 10,000,000 / 1,001 = 9,990 rows.
 *****************************************************************************************/
