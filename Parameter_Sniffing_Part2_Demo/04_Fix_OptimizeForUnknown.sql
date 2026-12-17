@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 2: OPTIMIZE FOR UNKNOWN -- ignore the value passed in; plan for the "average" region.
 
 + One stable, predictable plan, compiled once.

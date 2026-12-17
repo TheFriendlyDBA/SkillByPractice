@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 SETUP: creates (or recreates) the ParameterSniffingDemo database used by every file in
 this folder. Run this once before any other file. Safe to re-run at any time -- it drops
 and recreates the database, which also resets the whole demo to a clean state.

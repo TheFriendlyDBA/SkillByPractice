@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX A + B: Query Store, no code change. Useful when you can't touch the application code
 or the procedure (vendor app, change freeze) and need to stop the pain right now.
 

@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 3 IN THE PLAN CACHE: local variable
 The query uses @LocalRegionID, not the parameter, so nothing is sniffed: same 9,990-row estimate as fix 2.
 *****************************************************************************************/

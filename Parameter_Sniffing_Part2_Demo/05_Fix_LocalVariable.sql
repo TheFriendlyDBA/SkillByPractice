@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 3: copy the parameter into a local variable -- the optimizer can't see its value,
 so it plans for the average region. Same result as FIX 2, the "old-school" way.
 
