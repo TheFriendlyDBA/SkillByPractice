@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX C: Parameter Sensitive Plan (PSP) optimization -- SQL Server 2022+, compatibility 160+.
 SQL Server sees the skew in the statistics histogram and caches up to three plan
 "variants" (low / medium / high row counts) behind a small dispatcher plan.

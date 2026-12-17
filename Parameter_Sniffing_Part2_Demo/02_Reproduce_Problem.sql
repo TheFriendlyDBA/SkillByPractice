@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 PROBLEM: one cached plan, two very different regions.
 
 Requires: 01_Setup_Database.sql has been run first.

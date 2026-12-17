@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 PART 2 SETUP: recreates the ParameterSniffingDemo database (same name as Part 1) with a
 10-million-row SalesData table. Safe to re-run: it drops and recreates the database.
 

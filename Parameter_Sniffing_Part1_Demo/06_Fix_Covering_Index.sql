@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX D (root cause): make one plan good for EVERY value.
 The seek plan was only bad because of 700,000 key lookups into the table. If the index
 already carries the columns the query needs, there is nothing to look up, so the seek is

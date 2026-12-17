@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 DIAGNOSE: Query Store keeps every plan the procedure ever used, with its runtime stats.
 One query with two (or more) plans and wildly different reads is the sniffing signature.
 

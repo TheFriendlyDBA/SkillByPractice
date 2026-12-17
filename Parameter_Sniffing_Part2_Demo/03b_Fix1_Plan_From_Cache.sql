@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 FIX 1 IN THE PLAN CACHE: OPTION (RECOMPILE)
 No Parameter Compiled Value: the value is written into the plan as a constant (RegionID = 2),
 because the plan is rebuilt for every call.

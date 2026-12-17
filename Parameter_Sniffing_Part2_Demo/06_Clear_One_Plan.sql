@@ -1,4 +1,7 @@
 /*****************************************************************************************
+Author: The Friendly DBA
+Purpose: LEARNING ONLY. Run on a test or lab server, never in production. Review every statement before you run it. No warranty.
+
 BONUS (emergency only): remove the bad plan for ONE procedure -- never the whole cache.
 The next call compiles a new plan for its own value. The problem comes back the next time
 an unlucky value compiles first, so follow up with a real fix.
