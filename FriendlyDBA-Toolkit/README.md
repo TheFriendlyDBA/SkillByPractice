@@ -17,16 +17,37 @@ versions are used only when the server has them. Lab-tested on SQL Server 2017 C
 | `Sessions/02_sp_Sessions.sql` | `sp_Sessions`: a **blocking tree** (lead blocker first, level, chain, sessions blocked), then all sessions, blockers and longest-running first. `@showThreadLevelDetail = 1` shows every thread of a parallel query. |
 | `Sessions/03_fn_GetLockInfo.sql` | `fn_GetLockInfo(@spid, @database)`: locks per session with table names, lock counts and **who blocks each waiting lock**. Never hangs on a table being created in an open transaction. |
 
+### Tempdb: who is filling tempdb, and why
+| Script | What it gives you |
+|---|---|
+| `Tempdb/01_fn_GetTempdbUsage.sql` | `fn_GetTempdbUsage(@spid)`: tempdb space per session: temp tables, sorts/spills/spools, the running query, tempdb log and snapshot transactions. |
+| `Tempdb/02_sp_Tempdb.sql` | `sp_Tempdb`: the full picture: summary, **findings with what to do**, top consumers, version store and who holds it, files, live PFS/GAM/SGAM/metadata contention, and SQL 2025 Resource Governor tempdb limits. |
+
+See `Tempdb/DESIGN.md` for how tempdb space is measured.
+
 ## Install
 Run in **master**, in this order (each folder also has a `00_Install.sql` for SSMS SQLCMD mode):
 1. `Sessions/01_fn_GetSessionsActivity.sql`
 2. `Sessions/02_sp_Sessions.sql`
 3. `Sessions/03_fn_GetLockInfo.sql`
+4. `Tempdb/01_fn_GetTempdbUsage.sql`
+5. `Tempdb/02_sp_Tempdb.sql`
+
 Permission needed: `VIEW SERVER STATE` (SQL 2022+: `VIEW SERVER PERFORMANCE STATE`).
 Re-running a script upgrades it in place, including from the older multi-statement versions.
 
 ## Quick start
+```sql
+EXEC sp_Sessions;                                   -- who is blocking whom, then every session
+EXEC sp_Sessions @showThreadLevelDetail = 1;        -- every thread of parallel queries
+SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL) WHERE request_status = 'WAIT';
+EXEC sp_Tempdb;                                     -- the full tempdb report
+SELECT * FROM master.dbo.fn_GetTempdbUsage(NULL) ORDER BY tempdb_mb DESC;
+```
+
 ## Try them safely
+Each folder has a `99_Test.sql` (LEARNING ONLY: run on a test or lab server, never in production)
+that builds a small blocking chain or tempdb load so you can see the tools at work.
 
 ## Licence
 Free to download and use for personal, educational and internal corporate purposes, provided the
