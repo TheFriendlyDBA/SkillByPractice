@@ -1,0 +1,136 @@
+﻿USE [master]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+-- the old version was a multi-statement function; ALTER cannot change the function type
+IF OBJECT_ID('dbo.fn_GetLockInfo', 'TF') IS NOT NULL DROP FUNCTION [dbo].[fn_GetLockInfo];
+GO
+
+CREATE OR ALTER FUNCTION [dbo].[fn_GetLockInfo] (@spid INT, @database SYSNAME)
+/*
+       Author: The Friendly DBA
+       Created Date: 09/25/2017
+       Updated: 12/21/2026 - rewritten as an inline function, both filters work together,
+                temp table names fixed, lock_count and blocking_session_id added, never
+                waits on a table that is being created or altered in an open transaction
+                (shown as '<object_id> (being created or altered)').
+       Purpose: Shows the locks held and requested by each session, like Microsoft's
+                sp_lock, using DMVs. Object ids are turned into schema and table names.
+                As a table-valued function you can add your own WHERE or GROUP BY.
+
+                KEY, PAGE, RID and HOBT locks point at a hobt_id (an index or heap), shown
+                as a number in objectName. To find its table and index, run in that database:
+                    SELECT OBJECT_NAME(p.object_id) AS [table], i.name AS [index]
+                    FROM sys.partitions AS p
+                    JOIN sys.indexes AS i ON i.object_id = p.object_id AND i.index_id = p.index_id
+                    WHERE p.hobt_id = <resource_associated_entity_id>
+
+        Parameters (pass NULL to skip a filter):
+        * @spid      only this session
+        * @database  only this database
+
+        Example:
+                SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL)
+                SELECT * FROM master.dbo.fn_GetLockInfo(59, NULL)
+                SELECT * FROM master.dbo.fn_GetLockInfo(NULL, 'dbname')
+                SELECT * FROM master.dbo.fn_GetLockInfo(59, 'dbname')
+                -- who is waiting for a lock, and on whom
+                SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL) WHERE request_status = 'WAIT'
+                -- lock summary per session (thousands of KEY locks = lock escalation is near)
+                SELECT request_session_id, dbname, objectName, resource_type, request_mode,
+                       SUM(lock_count) AS locks
+                FROM master.dbo.fn_GetLockInfo(NULL, NULL)
+                GROUP BY request_session_id, dbname, objectName, resource_type, request_mode
+                ORDER BY locks DESC
+
+        Permission: VIEW SERVER STATE (SQL 2022+: VIEW SERVER PERFORMANCE STATE)
+        Supported version: SQL Server 2017 and higher
+        Tested on: SQL Server 2017 CU31 + KB5136062 (14.0.3580.5), 2019 CU32, 2022 CU28, 2025 CU11 (12/2026)
+    **************************************************************************************************
+    This code is free to download and use for personal, educational, and internal
+    corporate purposes, provided that this header is preserved. Redistribution or sale,
+    in whole or in part, is prohibited without the author's express written consent.
+    ©2025 | The Friendly DBA
+    **************************************************************************************************
+*/
+RETURNS TABLE
+AS
+RETURN
+(
+    WITH g AS (
+        SELECT l.request_session_id
+              ,l.resource_database_id
+              ,l.resource_type
+              ,l.resource_subtype
+              ,l.resource_description
+              ,l.request_mode
+              ,l.request_type
+              ,l.request_status
+              ,l.resource_associated_entity_id
+              ,l.request_owner_type
+              ,COUNT(*) AS lock_count
+              ,wt.blocking_session_id
+        FROM sys.dm_tran_locks AS l
+        LEFT JOIN sys.dm_os_waiting_tasks AS wt
+               ON wt.resource_address = l.lock_owner_address
+              AND l.request_status = 'WAIT'
+        WHERE (@spid IS NULL     OR l.request_session_id   = @spid)
+          AND (@database IS NULL OR l.resource_database_id = DB_ID(@database))
+        GROUP BY l.request_session_id, l.resource_database_id, l.resource_type, l.resource_subtype
+                ,l.resource_description, l.request_mode, l.request_type, l.request_status
+                ,l.resource_associated_entity_id, l.request_owner_type, wt.blocking_session_id
+    )
+    SELECT g.request_session_id
+          ,DB_NAME(g.resource_database_id)                     AS dbname
+          ,CASE WHEN g.resource_type <> 'OBJECT'
+                     THEN CONVERT(nvarchar(20), g.resource_associated_entity_id)
+                WHEN g.resource_database_id = 2
+                     THEN COALESCE(tmp.object_name, CONVERT(nvarchar(20), g.resource_associated_entity_id))
+                WHEN chg.being_changed = 1
+                     THEN CONCAT(g.resource_associated_entity_id, ' (being created or altered)')
+                ELSE COALESCE(OBJECT_NAME(g.resource_associated_entity_id, g.resource_database_id),
+                              CONVERT(nvarchar(20), g.resource_associated_entity_id))
+           END                                                 AS objectName
+          ,CASE WHEN g.resource_type <> 'OBJECT'  THEN NULL
+                WHEN g.resource_database_id = 2  THEN tmp.schema_name
+                WHEN chg.being_changed = 1       THEN NULL
+                ELSE OBJECT_SCHEMA_NAME(g.resource_associated_entity_id, g.resource_database_id)
+           END                                                 AS schemaName
+          ,g.resource_type
+          ,g.resource_subtype
+          ,g.resource_description
+          ,g.request_mode
+          ,g.request_type
+          ,g.request_status
+          ,g.resource_associated_entity_id
+          ,g.request_owner_type
+          ,g.lock_count
+          ,g.blocking_session_id
+    FROM g
+    -- tempdb: read the catalog WITH (NOLOCK). A temp table created inside an open
+    -- transaction has locked metadata, and OBJECT_NAME() would wait for it.
+    OUTER APPLY (
+        SELECT o.name AS object_name, sc.name AS schema_name
+        FROM tempdb.sys.objects AS o WITH (NOLOCK)
+        INNER JOIN tempdb.sys.schemas AS sc WITH (NOLOCK) ON sc.schema_id = o.schema_id
+        WHERE g.resource_database_id = 2
+          AND g.resource_type = 'OBJECT'
+          AND o.object_id = g.resource_associated_entity_id
+    ) AS tmp
+    -- other databases: an object being created or altered (Sch-M lock) is not looked up,
+    -- because OBJECT_NAME() would wait until that transaction ends
+    OUTER APPLY (
+        SELECT TOP (1) 1 AS being_changed
+        FROM sys.dm_tran_locks AS x
+        WHERE g.resource_type = 'OBJECT'
+          AND g.resource_database_id <> 2
+          AND x.resource_type = 'OBJECT'
+          AND x.resource_database_id = g.resource_database_id
+          AND x.resource_associated_entity_id = g.resource_associated_entity_id
+          AND x.request_mode = 'Sch-M'
+          AND x.request_status = 'GRANT'
+    ) AS chg
+);
+GO

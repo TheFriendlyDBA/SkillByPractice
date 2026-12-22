@@ -1,0 +1,165 @@
+﻿USE [master]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+-- the old version was a multi-statement function (type TF); ALTER cannot change the type.
+-- An inline version is replaced in place, so sp_Sessions never sees it missing.
+IF OBJECT_ID('dbo.fn_GetSessionsActivity', 'TF') IS NOT NULL DROP FUNCTION [dbo].[fn_GetSessionsActivity];
+GO
+
+CREATE OR ALTER FUNCTION [dbo].[fn_GetSessionsActivity] (@SPID INT = NULL)
+/*
+       Author: The Friendly DBA
+       Created Date: 09/25/2017
+       Updated: 12/21/2026 - rewritten as an inline function (faster, filters push down),
+                one query instead of two copies, crash-proof query text, full Agent job
+                lookup, working query plan helper.
+       Updated: 12/22/2026 - no more Msg 535 (datediff overflow) when a session is caught
+                mid-login with an unset 1900-01-01 time; redeploy no longer drops the function.
+       Purpose: Shows every user session connected to the SQL Server engine, with the same
+                (and better) information as Microsoft's sp_who2, using DMVs.
+                As a table-valued function you can add your own WHERE clause.
+                Kept lightweight on purpose so it does NOT hang on very busy servers:
+                it does not fetch query plans. The Query_plan column holds a ready-to-run
+                query that fetches the plan for one session when you need it.
+
+        Parameters:
+        * @SPID  NULL = all user sessions; a number = only that session (system sessions too)
+
+        Example:
+                SELECT * FROM master.dbo.fn_GetSessionsActivity(NULL)
+                SELECT * FROM master.dbo.fn_GetSessionsActivity(52)
+                SELECT * FROM master.dbo.fn_GetSessionsActivity(NULL) WHERE blocking_session_id > 0
+                SELECT * FROM master.dbo.fn_GetSessionsActivity(NULL) WHERE wait_type IS NOT NULL
+
+        Permission: VIEW SERVER STATE (SQL 2022+: VIEW SERVER PERFORMANCE STATE) and read on msdb.dbo.sysjobs
+        Supported version: SQL Server 2017 and higher
+        Tested on: SQL Server 2017 CU31 + KB5136062 (14.0.3580.5), 2019 CU32, 2022 CU28, 2025 CU11 (12/2026)
+
+    **************************************************************************************************
+    This code is free to download and use for personal, educational, and internal
+    corporate purposes, provided that this header is preserved. Redistribution or sale,
+    in whole or in part, is prohibited without the author's express written consent.
+    ©2025 | The Friendly DBA
+    **************************************************************************************************
+*/
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT
+         -- how long the current request has been running (dd:hh:mm:ss)
+         CASE WHEN d.req_secs IS NOT NULL
+              THEN CONCAT(IIF(d.req_secs / 86400 < 10, '0', ''), d.req_secs / 86400, ':',
+                          CONVERT(char(8), DATEADD(second, d.req_secs % 86400, 0), 108))
+         END                                                    AS ddhhmmss
+        ,s.last_request_start_time                              AS LastRequestStartTime
+        ,s.session_id
+        ,s.login_name
+        ,DB_NAME(s.database_id)                                 AS [database]
+        ,s.[status]
+        ,r.command
+        ,r.blocking_session_id
+        ,r.wait_type
+        ,w.wait_info
+        ,r.wait_time
+        ,r.last_wait_type
+        ,r.percent_complete
+        ,r.cpu_time
+        ,r.reads
+        ,r.writes
+        ,r.logical_reads
+        ,r.granted_query_memory * 8                             AS [GrantedQueryMemory(Kb)]
+        ,CASE s.transaction_isolation_level
+              WHEN 0 THEN 'Unspecified'
+              WHEN 1 THEN 'ReadUncommitted'
+              WHEN 2 THEN 'ReadCommitted'
+              WHEN 3 THEN 'RepeatableRead'
+              WHEN 4 THEN 'Serializable'
+              WHEN 5 THEN 'Snapshot'
+         END                                                    AS transaction_isolation_level
+        ,ib.event_info                                          AS DBCCInputBuffer
+        -- clickable text in SSMS; TRY_CONVERT means odd query text can never break the function
+        ,TRY_CONVERT(xml, N'<?query --' + NCHAR(13) + NCHAR(10) + x.batch_text + NCHAR(13) + NCHAR(10) + N'--?>')
+                                                                AS BatchText
+        ,TRY_CONVERT(xml, N'<?query --' + NCHAR(13) + NCHAR(10) + x.stmt_text  + NCHAR(13) + NCHAR(10) + N'--?>')
+                                                                AS query_text
+        ,s.[host_name]
+        ,COALESCE('SQLAgent - ' + job.name + ISNULL(' : Step ' + job.step_id, ''), s.[program_name])
+                                                                AS [program_name]
+        ,g.name                                                 AS resource_governor_workload_group
+        ,g.max_dop
+        ,COALESCE(r.dop, g.effective_max_dop)                   AS effective_max_dop
+        ,s.is_user_process
+        ,ISNULL(r.open_transaction_count, s.open_transaction_count) AS open_transaction_count
+        ,s.last_request_start_time
+        ,s.last_request_end_time
+        ,s.row_count
+        ,s.login_time
+        ,CASE WHEN d.login_secs IS NOT NULL
+              THEN CONCAT(IIF(d.login_secs / 86400 < 10, '0', ''), d.login_secs / 86400, ':',
+                          CONVERT(char(8), DATEADD(second, d.login_secs % 86400, 0), 108))
+         END
+                                                                AS [LoginDuration_dd:hh:mm:ss]
+        -- copy, paste and run this to see the plan of the running request
+        ,'SELECT DB_NAME(dbid) AS [database], OBJECT_NAME(objectid, dbid) AS [object], query_plan'
+           + ' FROM sys.dm_exec_query_plan(' + CONVERT(varchar(130), r.plan_handle, 1) + ');'
+                                                                AS Query_plan
+        ,r.plan_handle
+    FROM sys.dm_exec_sessions AS s
+    INNER JOIN sys.dm_resource_governor_workload_groups AS g ON g.group_id = s.group_id
+    LEFT JOIN sys.dm_exec_requests AS r ON r.session_id = s.session_id
+    CROSS APPLY (VALUES (
+         -- a session caught mid-login or a request caught mid-start can show an unset 1900-01-01 time:
+         -- seconds since then overflow int (Msg 535), so anything older than 10 years counts as unknown
+         CASE WHEN r.start_time > DATEADD(YEAR, -10, GETDATE())
+              THEN IIF(r.start_time > GETDATE(), 0, DATEDIFF(second, r.start_time, GETDATE())) END
+        ,CASE WHEN s.login_time > DATEADD(YEAR, -10, GETDATE())
+              THEN IIF(s.login_time > GETDATE(), 0, DATEDIFF(second, s.login_time, GETDATE())) END
+    )) AS d (req_secs, login_secs)
+    -- longest wait of this session, e.g. (6ms)PAGELATCH_UP - tempdb: 2:1:1
+    -- parallel exchange waits only show when there is nothing else to show
+    OUTER APPLY (
+        SELECT TOP (1)
+               CONCAT('(', wt.wait_duration_ms, 'ms)', wt.wait_type,
+                      CASE WHEN wt.resource_description LIKE '2:%' THEN ' - tempdb: ' ELSE ' ' END,
+                      wt.resource_description) AS wait_info
+        FROM sys.dm_os_waiting_tasks AS wt
+        WHERE wt.session_id = s.session_id
+          AND wt.wait_type IS NOT NULL
+        ORDER BY IIF(wt.resource_description LIKE 'exchangeEvent%', 1, 0), wt.wait_duration_ms DESC
+    ) AS w
+    OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) AS st
+    OUTER APPLY sys.dm_exec_input_buffer(s.session_id, NULL) AS ib
+    -- XML-safe text: '?>' would end the XML early; control characters are not allowed in XML
+    CROSS APPLY (VALUES (
+         NCHAR(1)+NCHAR(2)+NCHAR(3)+NCHAR(4)+NCHAR(5)+NCHAR(6)+NCHAR(7)+NCHAR(8)+NCHAR(11)+NCHAR(12)
+        +NCHAR(14)+NCHAR(15)+NCHAR(16)+NCHAR(17)+NCHAR(18)+NCHAR(19)+NCHAR(20)+NCHAR(21)+NCHAR(22)
+        +NCHAR(23)+NCHAR(24)+NCHAR(25)+NCHAR(26)+NCHAR(27)+NCHAR(28)+NCHAR(29)+NCHAR(30)+NCHAR(31)
+    )) AS c (bad_chars)
+    CROSS APPLY (VALUES (
+         REPLACE(TRANSLATE(st.[text], c.bad_chars, REPLICATE(N' ', 28)), N'?>', N'? >')
+        ,REPLACE(TRANSLATE(
+             SUBSTRING(st.[text], (r.statement_start_offset / 2) + 1,
+                       ((CASE r.statement_end_offset WHEN -1 THEN DATALENGTH(st.[text])
+                              ELSE r.statement_end_offset END - r.statement_start_offset) / 2) + 1)
+             , c.bad_chars, REPLICATE(N' ', 28)), N'?>', N'? >')
+    )) AS x (batch_text, stmt_text)
+    -- Agent job name from program_name 'SQLAgent - TSQL JobStep (Job 0x<16 bytes> : Step n)'
+    OUTER APPLY (
+        SELECT TOP (1)
+               j.name
+              ,SUBSTRING(s.[program_name], CHARINDEX(': Step ', s.[program_name]) + 7,
+                         CHARINDEX(')', s.[program_name] + ')', CHARINDEX(': Step ', s.[program_name]))
+                         - CHARINDEX(': Step ', s.[program_name]) - 7) AS step_id
+        FROM msdb.dbo.sysjobs AS j
+        WHERE s.[program_name] LIKE 'SQLAgent - %(Job 0x%'
+          AND CONVERT(binary(16), j.job_id) =
+              TRY_CONVERT(binary(16), SUBSTRING(s.[program_name], CHARINDEX('(Job 0x', s.[program_name]) + 5, 34), 1)
+    ) AS job
+    WHERE (@SPID IS NULL AND s.is_user_process = 1)
+       OR s.session_id = @SPID
+);
+GO
