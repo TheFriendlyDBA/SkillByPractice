@@ -9,7 +9,7 @@ In your test or lab SQL Server environment, run the scripts in **master** in the
 Creates a function that returns detailed information about every user session on the SQL Server instance: running time, waits, query text, SQL Agent job names and a ready-to-run query plan lookup.
 
 02\_sp\_Sessions.sql  
-Creates a stored procedure that uses the above function: a blocking tree first (lead blocker, level, chain, sessions blocked), then every session. Use @showThreadLevelDetail = 1 to see every thread of a parallel query.
+Creates a stored procedure that uses the above function: a blocking tree first (lead blocker, level, chain, sessions blocked), then every session. Use @showThreadLevelDetail = 1 to see every thread of a parallel query. Use @showResourceGovernor = 1 to see which sessions Resource Governor is holding back.
 
 03\_fn\_GetLockInfo.sql  
 Creates a function that shows which locks each session holds or waits for, with database and table names, lock counts and who blocks each waiting lock.
