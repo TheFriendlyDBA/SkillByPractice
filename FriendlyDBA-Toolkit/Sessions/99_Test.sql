@@ -67,6 +67,11 @@ SELECT * FROM master.dbo.fn_GetLockInfo(NULL, 'FDBA_ToolkitTest') WHERE request_
 
 -- TEST 4: copy the Query_plan text of window 2 or 3 from TEST 1 and run it: you get the plan.
 
+-- TEST 5: Resource Governor. Expect one extra result set at the end: workload_group,
+--         resource_pool and rg_check. With Resource Governor off, every user session is in
+--         'default' and rg_check says 'Idle' or 'No RG limit hit right now'.
+EXEC master.dbo.sp_Sessions @showResourceGovernor = 1;
+
 ------------------------------------------------------------------------------------------
 -- CLEANUP (after ROLLBACK in windows 1 and 2)
 ------------------------------------------------------------------------------------------

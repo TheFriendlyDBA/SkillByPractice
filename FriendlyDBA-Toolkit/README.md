@@ -14,7 +14,7 @@ versions are used only when the server has them. Lab-tested on SQL Server 2017 C
 | Script | What it gives you |
 |---|---|
 | `Sessions/01_fn_GetSessionsActivity.sql` | `fn_GetSessionsActivity(@spid)`: every user session, like a better `sp_who2`: running time, waits, query text, SQL Agent job names, a ready-to-run query-plan lookup. Add your own `WHERE`. |
-| `Sessions/02_sp_Sessions.sql` | `sp_Sessions`: a **blocking tree** (lead blocker first, level, chain, sessions blocked), then all sessions, blockers and longest-running first. `@showThreadLevelDetail = 1` shows every thread of a parallel query. |
+| `Sessions/02_sp_Sessions.sql` | `sp_Sessions`: a **blocking tree** (lead blocker first, level, chain, sessions blocked), then all sessions, blockers and longest-running first. `@showThreadLevelDetail = 1` shows every thread of a parallel query. `@showResourceGovernor = 1` adds each session's **workload group, resource pool, limits and whether it is held back right now**. |
 | `Sessions/03_fn_GetLockInfo.sql` | `fn_GetLockInfo(@spid, @database)`: locks per session with table names, lock counts and **who blocks each waiting lock**. Never hangs on a table being created in an open transaction. |
 
 ### Tempdb: who is filling tempdb, and why
@@ -40,6 +40,7 @@ Re-running a script upgrades it in place, including from the older multi-stateme
 ```sql
 EXEC sp_Sessions;                                   -- who is blocking whom, then every session
 EXEC sp_Sessions @showThreadLevelDetail = 1;        -- every thread of parallel queries
+EXEC sp_Sessions @showResourceGovernor = 1;         -- who is held back by Resource Governor
 SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL) WHERE request_status = 'WAIT';
 EXEC sp_Tempdb;                                     -- the full tempdb report
 SELECT * FROM master.dbo.fn_GetTempdbUsage(NULL) ORDER BY tempdb_mb DESC;
