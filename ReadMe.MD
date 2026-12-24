@@ -40,3 +40,8 @@ Instead of reading about SQL Server problems, you’ll recreate them, break thin
 
 4\. Review the included solutions to compare your approach.
 
+
+
+## 🔗 Follow The Friendly DBA
+
+LinkedIn: [The Friendly DBA](https://www.linkedin.com/company/the-friendly-dba)
