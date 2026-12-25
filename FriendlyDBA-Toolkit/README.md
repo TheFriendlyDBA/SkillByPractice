@@ -25,6 +25,13 @@ versions are used only when the server has them. Lab-tested on SQL Server 2017 C
 
 See `Tempdb/DESIGN.md` for how tempdb space is measured.
 
+### Estimates: how far is it, and when will it finish
+| Script | What it gives you |
+|---|---|
+| `Estimates/01_sp_Estimates.sql` | `sp_Estimates`: percent, **time left and finish time** of running backups, restores and index rebuilds, including normal rebuilds where SQL Server itself always shows 0 %. Also lists paused resumable operations with the command to resume them. Also shows the session details of `sp_Sessions`. On SQL Server 2017, normal rebuilds need trace flag 7412. |
+
+See `Estimates/DESIGN.md` for how the time left is worked out.
+
 ## Install
 Run in **master**, in this order (each folder also has a `00_Install.sql` for SSMS SQLCMD mode):
 1. `Sessions/01_fn_GetSessionsActivity.sql`
@@ -32,6 +39,7 @@ Run in **master**, in this order (each folder also has a `00_Install.sql` for SS
 3. `Sessions/03_fn_GetLockInfo.sql`
 4. `Tempdb/01_fn_GetTempdbUsage.sql`
 5. `Tempdb/02_sp_Tempdb.sql`
+6. `Estimates/01_sp_Estimates.sql` (needs script 1)
 
 Permission needed: `VIEW SERVER STATE` (SQL 2022+: `VIEW SERVER PERFORMANCE STATE`).
 Re-running a script upgrades it in place, including from the older multi-statement versions.
@@ -44,6 +52,7 @@ EXEC sp_Sessions @showResourceGovernor = 1;         -- who is held back by Resou
 SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL) WHERE request_status = 'WAIT';
 EXEC sp_Tempdb;                                     -- the full tempdb report
 SELECT * FROM master.dbo.fn_GetTempdbUsage(NULL) ORDER BY tempdb_mb DESC;
+EXEC sp_Estimates;                                  -- time left for backups, restores, rebuilds
 ```
 
 ## Try them safely
