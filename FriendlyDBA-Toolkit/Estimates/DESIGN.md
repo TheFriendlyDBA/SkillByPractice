@@ -75,7 +75,7 @@ Reads and writes are the session's own counters. For a backup or restore they do
 ## Dependencies
 `Sessions/01_fn_GetSessionsActivity.sql`, used as it is. If it is missing, sp_Estimates says so and
 stops. Permission `VIEW SERVER STATE`
-(SQL 2022+: `VIEW SERVER PERFORMANCE STATE`). No AI runs inside it; Claude Code was used to build it.
+(SQL 2022+: `VIEW SERVER PERFORMANCE STATE`). No AI runs inside it.
 
 ## Tests
 Lab-tested 12/2026 on SQL Server 2017 (14.0.3580.5), 2019 (15.0.4430.1), 2022 (16.0.4235.2 and
