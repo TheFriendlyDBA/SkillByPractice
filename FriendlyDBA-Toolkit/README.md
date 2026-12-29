@@ -1,7 +1,7 @@
 # FriendlyDBA Toolkit
 
 Free, lightweight SQL Server scripts for a DBA's daily work, by **The Friendly DBA**.
-They read only Microsoft's DMVs, fetch no query plans and use no loops, so they are safe to run
+They read only Microsoft's DMVs and catalog views, fetch no query plans and use no loops, so they are safe to run
 on busy servers.
 
 **Works on SQL Server 2017 and higher.** One set of scripts for every version; features from newer
@@ -32,6 +32,13 @@ See `Tempdb/DESIGN.md` for how tempdb space is measured.
 
 See `Estimates/DESIGN.md` for how the time left is worked out.
 
+### Stats: which statistics are out of date
+| Script | What it gives you |
+|---|---|
+| `Stats/01_sp_Stats.sql` | `sp_Stats`: every statistic with changes since its last update: how many rows changed, **how close that is to SQL Server's automatic update**, the sample, and the command to update it. `@type` shows only `INDEX`, `SYSTEM` (`_WA_Sys`) or `CUSTOM` statistics. `@onlyModified = 0` lists all of them. |
+
+See `Stats/DESIGN.md` for the limit formula and what each status means.
+
 ## Install
 Run in **master**, in this order (each folder also has a `00_Install.sql` for SSMS SQLCMD mode):
 1. `Sessions/01_fn_GetSessionsActivity.sql`
@@ -40,8 +47,10 @@ Run in **master**, in this order (each folder also has a `00_Install.sql` for SS
 4. `Tempdb/01_fn_GetTempdbUsage.sql`
 5. `Tempdb/02_sp_Tempdb.sql`
 6. `Estimates/01_sp_Estimates.sql` (needs script 1)
+7. `Stats/01_sp_Stats.sql`
 
 Permission needed: `VIEW SERVER STATE` (SQL 2022+: `VIEW SERVER PERFORMANCE STATE`).
+`sp_Stats` instead needs `SELECT` on the tables, or `db_owner`, `db_ddladmin` or `sysadmin`.
 Re-running a script upgrades it in place, including from the older multi-statement versions.
 
 ## Quick start
@@ -53,11 +62,13 @@ SELECT * FROM master.dbo.fn_GetLockInfo(NULL, NULL) WHERE request_status = 'WAIT
 EXEC sp_Tempdb;                                     -- the full tempdb report
 SELECT * FROM master.dbo.fn_GetTempdbUsage(NULL) ORDER BY tempdb_mb DESC;
 EXEC sp_Estimates;                                  -- time left for backups, restores, rebuilds
+EXEC sp_Stats;                                      -- statistics with changes, in this database
+EXEC sp_Stats @type = 'SYSTEM';                     -- only _WA_Sys statistics
 ```
 
 ## Try them safely
 Each folder has a `99_Test.sql` (LEARNING ONLY: run on a test or lab server, never in production)
-that builds a small blocking chain or tempdb load so you can see the tools at work.
+that builds a small blocking chain, tempdb load or out-of-date statistics so you can see the tools at work.
 
 ## Licence
 Free to download and use for personal, educational and internal corporate purposes, provided the
